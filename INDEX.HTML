@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRUCE TV - Reproductor Estilo Jarvis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Orbitron', 'Segoe UI', sans-serif;
+        }
+        
+        body {
+            background-color: #0a0a1a;
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+        
+        #video-player {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            background-color: #000;
+        }
+        
+        .video-placeholder {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, #0a0a1a, #1a1a2a);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 1;
+        }
+        
+        .video-placeholder h2 {
+            color: #00f0ff;
+            font-size: 2rem;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.7);
+        }
+        
+        .video-placeholder p {
+            color: #ff00a0;
+            font-size: 1.2rem;
+            max-width: 80%;
+            text-align: center;
+            line-height: 1.5;
+        }
+        
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+        
+        .logo {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 1.5rem;
+            color: #00ffcc;
+            text-shadow: 0 0 10px rgba(0, 255, 204, 0.7);
+            display: flex;
+            align-items: center;
+            border: 1px solid rgba(0, 255, 204, 0.5);
+            box-shadow: 0 0 15px rgba(0, 255, 204, 0.3);
+        }
+        
+        .logo::before {
+            content: "▶";
+            margin-right: 10px;
+            color: #ff003c;
+            text-shadow: 0 0 10px rgba(255, 0, 60, 0.7);
+        }
+        
+        /* Reloj en parte inferior derecha - Estilo Jarvis */
+        .time-display {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-family: 'Orbitron', monospace;
+            font-weight: 700;
+            color: #00f0ff;
+            text-shadow: 0 0 8px rgba(0, 240, 255, 0.9);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.2),
+                        inset 0 0 10px rgba(0, 240, 255, 0.1);
+            letter-spacing: 1px;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+        
+        .time {
+            font-size: 1.1rem;
+            margin-bottom: 3px;
+        }
+        
+        .date {
+            font-size: 0.7rem;
+            color: #ffffff;
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.7);
+        }
+        
+        /* Banner inferior que ocupa todo el ancho - Estilo Jarvis */
+        .social-banner {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            border-top: 2px solid rgba(0, 240, 255, 0.5);
+            padding: 12px 0;
+            z-index: 10;
+            opacity: 0;
+            transform: translateY(100%);
+            transition: all 0.6s ease;
+            text-align: center;
+            box-shadow: 0 -5px 25px rgba(0, 240, 255, 0.3);
+            backdrop-filter: blur(5px);
+        }
+        
+        .social-banner.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .social-banner p {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #ffffff;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+            letter-spacing: 1px;
+            margin: 0;
+            padding: 0 20px;
+        }
+        
+        .social-banner .highlight {
+            color: #00f0ff;
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.9);
+        }
+        
+        /* Banner de próximo video en esquina superior derecha - Estilo Jarvis */
+        .next-video-banner {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 8px 12px;
+            border-radius: 6px;
+            z-index: 10;
+            opacity: 0;
+            transform: translateX(100%);
+            transition: all 0.5s ease;
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
+            backdrop-filter: blur(4px);
+            max-width: 200px;
+            text-align: right;
+        }
+        
+        .next-video-banner.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+        
+        .next-video-banner p {
+            margin: 0;
+            font-size: 0.8rem;
+            color: #ffffff;
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.7);
+            font-weight: bold;
+        }
+        
+        .next-video-banner .video-title {
+            font-weight: bold;
+            color: #00f0ff;
+            text-shadow: 0 0 5px rgba(0, 240, 255, 0.7);
+            margin-top: 3px;
+            font-size: 0.9rem;
+        }
+        
+        /* Indicador de video actual */
+        .current-video {
+            position: absolute;
+            bottom: 70px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 12px;
+            border-radius: 6px;
+            z-index: 10;
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+            backdrop-filter: blur(4px);
+            max-width: 300px;
+            font-size: 0.8rem;
+            color: #00f0ff;
+            text-shadow: 0 0 5px rgba(0, 240, 255, 0.7);
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        
+        .current-video.show {
+            opacity: 0.9;
+        }
+        
+        /* Control de audio */
+        .audio-control {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 12px;
+            border-radius: 6px;
+            z-index: 10;
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        
+        .audio-control:hover {
+            background: rgba(0, 0, 0, 0.8);
+        }
+        
+        .audio-control span {
+            color: #00f0ff;
+            font-size: 0.9rem;
+            text-shadow: 0 0 5px rgba(0, 240, 255, 0.7);
+        }
+        
+        /* Loader para cuando está cargando el video */
+        .loader {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            color: #00f0ff;
+            font-size: 1.2rem;
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.8);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px 25px;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            display: none;
+        }
+        
+        .loader.show {
+            display: block;
+        }
+        
+        /* Mensaje de error */
+        .error-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            color: #ff0066;
+            font-size: 1.2rem;
+            text-shadow: 0 0 10px rgba(255, 0, 102, 0.7);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px 30px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 0, 102, 0.5);
+            text-align: center;
+            max-width: 80%;
+            display: none;
+        }
+        
+        .error-message.show {
+            display: block;
+        }
+        
+        .error-message button {
+            background: rgba(0, 240, 255, 0.2);
+            color: #00f0ff;
+            border: 1px solid rgba(0, 240, 255, 0.5);
+            padding: 10px 20px;
+            border-radius: 5px;
+            margin-top: 15px;
+            cursor: pointer;
+            font-family: 'Orbitron', sans-serif;
+            text-shadow: 0 0 5px rgba(0, 240, 255, 0.7);
+            transition: all 0.3s ease;
+        }
+        
+        .error-message button:hover {
+            background: rgba(0, 240, 255, 0.4);
+        }
+        
+        /* Notificación de audio */
+        .audio-notification {
+            position: absolute;
+            top: 80px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 12px;
+            border-radius: 6px;
+            z-index: 10;
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+            backdrop-filter: blur(4px);
+            max-width: 300px;
+            font-size: 0.8rem;
+            color: #00f0ff;
+            text-shadow: 0 0 5px rgba(0, 240, 255, 0.7);
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+        
+        .audio-notification.show {
+            opacity: 0.9;
+        }
+        
+        @media (max-width: 768px) {
+            .logo {
+                font-size: 1.2rem;
+                padding: 8px 15px;
+            }
+            
+            .video-placeholder h2 {
+                font-size: 1.5rem;
+            }
+            
+            .video-placeholder p {
+                font-size: 1rem;
+            }
+            
+            .time-display {
+                padding: 8px 12px;
+                bottom: 15px;
+                right: 15px;
+            }
+            
+            .time {
+                font-size: 1rem;
+            }
+            
+            .date {
+                font-size: 0.65rem;
+            }
+            
+            .social-banner p {
+                font-size: 1.1rem;
+            }
+            
+            .next-video-banner {
+                top: 15px;
+                right: 15px;
+                max-width: 180px;
+                padding: 6px 10px;
+            }
+            
+            .next-video-banner p {
+                font-size: 0.75rem;
+            }
+            
+            .next-video-banner .video-title {
+                font-size: 0.8rem;
+            }
+            
+            .current-video {
+                bottom: 60px;
+                left: 15px;
+                max-width: 250px;
+                font-size: 0.75rem;
+            }
+            
+            .audio-control {
+                bottom: 15px;
+                left: 15px;
+                padding: 6px 10px;
+            }
+            
+            .audio-control span {
+                font-size: 0.8rem;
+            }
+            
+            .loader, .error-message {
+                font-size: 1rem;
+                padding: 10px 20px;
+            }
+            
+            .audio-notification {
+                top: 70px;
+                left: 15px;
+                max-width: 250px;
+                font-size: 0.75rem;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .logo {
+                font-size: 1rem;
+                padding: 6px 12px;
+                top: 15px;
+                left: 15px;
+            }
+            
+            .video-placeholder h2 {
+                font-size: 1.2rem;
+            }
+            
+            .video-placeholder p {
+                font-size: 0.9rem;
+            }
+            
+            .time-display {
+                padding: 6px 10px;
+                bottom: 10px;
+                right: 10px;
+            }
+            
+            .time {
+                font-size: 0.9rem;
+            }
+            
+            .date {
+                font-size: 0.6rem;
+            }
+            
+            .social-banner p {
+                font-size: 0.9rem;
+                padding: 0 10px;
+            }
+            
+            .next-video-banner {
+                top: 10px;
+                right: 10px;
+                max-width: 160px;
+                padding: 5px 8px;
+            }
+            
+            .next-video-banner p {
+                font-size: 0.7rem;
+            }
+            
+            .next-video-banner .video-title {
+                font-size: 0.75rem;
+            }
+            
+            .current-video {
+                bottom: 50px;
+                left: 10px;
+                max-width: 200px;
+                font-size: 0.7rem;
+                padding: 6px 10px;
+            }
+            
+            .audio-control {
+                bottom: 10px;
+                left: 10px;
+                padding: 5px 8px;
+            }
+            
+            .audio-control span {
+                font-size: 0.7rem;
+            }
+            
+            .loader, .error-message {
+                font-size: 0.9rem;
+                padding: 8px 15px;
+            }
+            
+            .audio-notification {
+                top: 65px;
+                left: 10px;
+                max-width: 200px;
+                font-size: 0.7rem;
+                padding: 6px 10px;
+            }
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <video id="video-player" autoplay playsinline>
+        <!-- El video se cargará automáticamente desde JavaScript -->
+    </video>
+    
+    <div class="video-placeholder">
+        <h2>CRUCE TV</h2>
+        <p>El reproductor se está iniciando. Los videos se cargarán automáticamente.</p>
+    </div>
+    
+    <div class="loader" id="loader">Cargando siguiente video...</div>
+    
+    <div class="error-message" id="error-message">
+        <h3>Error de reproducción</h3>
+        <p>No se pudo cargar el video desde la fuente actual.</p>
+        <p>Intentando con el siguiente video...</p>
+        <button id="retry-button">Reintentar ahora</button>
+    </div>
+    
+    <div class="overlay">
+        <div class="logo">CRUCE TV</div>
+        
+        <!-- Reloj en parte inferior derecha -->
+        <div class="time-display">
+            <div class="time" id="current-time">00:00:00</div>
+            <div class="date" id="current-date">01/01/2023</div>
+        </div>
+        
+        <!-- Banner inferior que ocupa todo el ancho -->
+        <div class="social-banner" id="social-banner">
+            <p>SÍGUENOS EN NUESTRAS <span class="highlight">REDES SOCIALES</span> @CRUCETV</p>
+        </div>
+        
+        <!-- Banner de próximo video en esquina superior derecha -->
+        <div class="next-video-banner" id="next-video-banner">
+            <p>LUEGO VIENE...</p>
+            <div class="video-title" id="next-video-title"></div>
+        </div>
+        
+        <!-- Indicador de video actual -->
+        <div class="current-video" id="current-video">Iniciando reproductor...</div>
+        
+        <!-- Control de audio -->
+        <div class="audio-control" id="audio-control">
+            <i class="fas fa-volume-up" id="audio-icon"></i>
+            <span id="audio-text">Silenciar</span>
+        </div>
+        
+        <!-- Notificación de audio -->
+        <div class="audio-notification" id="audio-notification">Audio activado</div>
+    </div>
+
+    <script>
+        // Configuración
+        const BANNER_DURATION = 30000; // 30 segundos en milisegundos
+        const BANNER_INTERVAL = 20 * 60 * 1000; // 20 minutos en milisegundos
+        const NEXT_VIDEO_BANNER_DURATION = 30000; // 30 segundos para el banner de próximo video
+        const CURRENT_VIDEO_DISPLAY_DURATION = 10000; // 10 segundos para mostrar el indicador de video actual
+        const AUDIO_NOTIFICATION_DURATION = 3000; // 3 segundos para la notificación de audio
+        
+        // Lista de videos con formato MKV
+        const videoPlaylist = [
+            "http://fina.dyndns.tv/Peliculas/12%20Monos.mkv",
+            "http://fina.dyndns.tv/Peliculas/About%20Schmidt.mkv",
+            "http://fina.dyndns.tv/Peliculas/A%20christmas%20carol.mkv",
+            "http://fina.dyndns.tv/Peliculas/After%20Earth.mkv",
+            "http://fina.dyndns.tv/Peliculas/Age%20of%20Dinosaurs.mkv",
+            "http://fina.dyndns.tv/Peliculas/A%20good%20day%20to%20die.mkv",
+            "http://fina.dyndns.tv/Peliculas/Aladdin.mkv",
+            "http://fina.dyndns.tv/Peliculas/American%20Sniper%202014.mkv",
+            "http://fina.dyndns.tv/Peliculas/Anacleto%20agente%20secreto.mkv",
+            "http://fina.dyndns.tv/Peliculas/Animales%20Fantasticos%202.mkv",
+            "http://fina.dyndns.tv/Peliculas/Animatrix.mkv",
+            "http://fina.dyndns.tv/Peliculas/Ant%20Man.mkv",
+            "http://fina.dyndns.tv/Peliculas/Ant%20Man%202.mkv",
+            "http://fina.dyndns.tv/Peliculas/Apocalypse%202013.mkv"
+        ];
+        
+        // Nombres de películas para mostrar
+        const videoNames = [
+            "12 Monos",
+            "About Schmidt",
+            "A Christmas Carol",
+            "After Earth",
+            "Age of Dinosaurs",
+            "A Good Day to Die",
+            "Aladdin",
+            "American Sniper 2014",
+            "Anacleto Agente Secreto",
+            "Animales Fantásticos 2",
+            "Animatrix",
+            "Ant Man",
+            "Ant Man 2",
+            "Apocalypse 2013"
+        ];
+        
+        // Elementos del DOM
+        const videoPlayer = document.getElementById('video-player');
+        const videoPlaceholder = document.querySelector('.video-placeholder');
+        const loader = document.getElementById('loader');
+        const errorMessage = document.getElementById('error-message');
+        const retryButton = document.getElementById('retry-button');
+        const currentTimeDisplay = document.getElementById('current-time');
+        const currentDateDisplay = document.getElementById('current-date');
+        const socialBanner = document.getElementById('social-banner');
+        const nextVideoBanner = document.getElementById('next-video-banner');
+        const nextVideoTitle = document.getElementById('next-video-title');
+        const currentVideoDisplay = document.getElementById('current-video');
+        const audioControl = document.getElementById('audio-control');
+        const audioIcon = document.getElementById('audio-icon');
+        const audioText = document.getElementById('audio-text');
+        const audioNotification = document.getElementById('audio-notification');
+        
+        // Variables de control
+        let currentVideoIndex = 0;
+        let retryTimeout = null;
+        let isAudioEnabled = true;
+        
+        // Actualizar la hora y fecha actual
+        function updateDateTime() {
+            const now = new Date();
+            
+            // Formatear hora
+            const timeString = now.toLocaleTimeString('es-ES');
+            currentTimeDisplay.textContent = timeString;
+            
+            // Formatear fecha
+            const options = { day: '2-digit', month: '2-digit', year: 'numeric' };
+            const dateString = now.toLocaleDateString('es-ES', options);
+            currentDateDisplay.textContent = dateString;
+        }
+        
+        // Actualizar hora y fecha inmediatamente y luego cada segundo
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        
+        // Mostrar y ocultar banner de redes sociales
+        function showSocialBanner() {
+            socialBanner.classList.add('show');
+            
+            setTimeout(() => {
+                socialBanner.classList.remove('show');
+            }, BANNER_DURATION);
+        }
+        
+        // Mostrar y ocultar banner de próximo video
+        function showNextVideoBanner() {
+            const nextIndex = (currentVideoIndex + 1) % videoPlaylist.length;
+            nextVideoTitle.textContent = videoNames[nextIndex];
+            
+            nextVideoBanner.classList.add('show');
+            
+            setTimeout(() => {
+                nextVideoBanner.classList.remove('show');
+            }, NEXT_VIDEO_BANNER_DURATION);
+        }
+        
+        // Mostrar y ocultar indicador de video actual
+        function showCurrentVideo() {
+            currentVideoDisplay.textContent = videoNames[currentVideoIndex];
+            currentVideoDisplay.classList.add('show');
+            
+            setTimeout(() => {
+                currentVideoDisplay.classList.remove('show');
+            }, CURRENT_VIDEO_DISPLAY_DURATION);
+        }
+        
+        // Mostrar notificación de audio
+        function showAudioNotification(message) {
+            audioNotification.textContent = message;
+            audioNotification.classList.add('show');
+            
+            setTimeout(() => {
+                audioNotification.classList.remove('show');
+            }, AUDIO_NOTIFICATION_DURATION);
+        }
+        
+        // Control de audio
+        function toggleAudio() {
+            isAudioEnabled = !isAudioEnabled;
+            videoPlayer.muted = !isAudioEnabled;
+            
+            if (isAudioEnabled) {
+                audioIcon.classList.remove('fa-volume-mute');
+                audioIcon.classList.add('fa-volume-up');
+                audioText.textContent = 'Silenciar';
+                showAudioNotification('Audio activado');
+            } else {
+                audioIcon.classList.remove('fa-volume-up');
+                audioIcon.classList.add('fa-volume-mute');
+                audioText.textContent = 'Activar sonido';
+                showAudioNotification('Audio silenciado');
+            }
+        }
+        
+        // Cargar un video
+        function loadVideo(index) {
+            if (index >= videoPlaylist.length) {
+                // Reiniciar la lista si llegamos al final
+                currentVideoIndex = 0;
+                index = 0;
+            }
+            
+            const videoUrl = videoPlaylist[index];
+            const videoName = videoNames[index];
+            
+            // Ocultar mensajes de error
+            errorMessage.classList.remove('show');
+            
+            // Mostrar loader
+            loader.classList.add('show');
+            videoPlaceholder.style.display = 'none';
+            
+            // Limpiar cualquier timeout de reintento existente
+            if (retryTimeout) {
+                clearTimeout(retryTimeout);
+                retryTimeout = null;
+            }
+            
+            // Actualizar el reproductor
+            videoPlayer.src = videoUrl;
+            // Forzar el tipo de video para MKV
+            videoPlayer.type = 'video/x-matroska';
+            currentVideoDisplay.textContent = videoName;
+            
+            // Asegurar que el audio esté activado
+            videoPlayer.muted = false;
+            videoPlayer.volume = 0.8; // Volumen al 80%
+            
+            // Actualizar información del siguiente video
+            const nextIndex = (index + 1) % videoPlaylist.length;
+            nextVideoTitle.textContent = videoNames[nextIndex];
+            
+            // Intentar reproducir el video
+            const playPromise = videoPlayer.play();
+            
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    // Ocultar loader cuando el video comienza a reproducirse
+                    loader.classList.remove('show');
+                    videoPlaceholder.style.display = 'none';
+                    
+                    // Mostrar el indicador de video actual
+                    showCurrentVideo();
+                    
+                    // Mostrar notificación de audio
+                    showAudioNotification('Reproduciendo con audio');
+                    
+                    // Actualizar control de audio
+                    isAudioEnabled = true;
+                    audioIcon.classList.remove('fa-volume-mute');
+                    audioIcon.classList.add('fa-volume-up');
+                    audioText.textContent = 'Silenciar';
+                    
+                }).catch(error => {
+                    console.log("Error al reproducir:", error);
+                    // Si falla por políticas de autoplay, intentar con muted
+                    if (error.name === 'NotAllowedError') {
+                        showAudioNotification('Click para activar audio');
+                        videoPlayer.muted = true;
+                        videoPlayer.play()
+                            .then(() => {
+                                loader.classList.remove('show');
+                                videoPlaceholder.style.display = 'none';
+                                showCurrentVideo();
+                                
+                                // Actualizar control de audio
+                                isAudioEnabled = false;
+                                audioIcon.classList.remove('fa-volume-up');
+                                audioIcon.classList.add('fa-volume-mute');
+                                audioText.textContent = 'Activar sonido';
+                            })
+                            .catch(mutedError => {
+                                console.log("Error incluso con muted:", mutedError);
+                                handleVideoError();
+                            });
+                    } else {
+                        handleVideoError();
+                    }
+                });
+            }
+        }
+        
+        // Manejar errores de video
+        function handleVideoError() {
+            loader.classList.remove('show');
+            errorMessage.classList.add('show');
+            
+            // Reintentar con el siguiente video después de un retraso
+            retryTimeout = setTimeout(() => {
+                currentVideoIndex++;
+                loadVideo(currentVideoIndex);
+            }, 5000);
+        }
+        
+        // Programar la aparición de los banners cada 20 minutos
+        setInterval(showSocialBanner, BANNER_INTERVAL);
+        setInterval(showNextVideoBanner, BANNER_INTERVAL);
+        
+        // Programar la aparición del indicador de video actual cada 20 minutos
+        setInterval(showCurrentVideo, BANNER_INTERVAL);
+        
+        // Configurar el botón de reintento
+        retryButton.addEventListener('click', () => {
+            currentVideoIndex++;
+            loadVideo(currentVideoIndex);
+        });
+        
+        // Configurar el control de audio
+        audioControl.addEventListener('click', toggleAudio);
+        
+        // Iniciar el reproductor cuando la página cargue
+        window.addEventListener('load', () => {
+            // Mostrar banners al inicio
+            setTimeout(showSocialBanner, 2000);
+            setTimeout(showNextVideoBanner, 5000);
+            
+            // Mostrar el indicador de video actual al inicio
+            setTimeout(showCurrentVideo, 1000);
+            
+            // Configurar el reproductor para formatos MKV
+            videoPlayer.addEventListener('loadstart', function() {
+                // Forzar el tipo de medio para MKV
+                if (this.src && this.src.endsWith('.mkv')) {
+                    this.type = 'video/x-matroska';
+                }
+            });
+            
+            // Cargar el primer video
+            loadVideo(currentVideoIndex);
+            
+            // Cuando termina un video, cargar el siguiente
+            videoPlayer.addEventListener('ended', () => {
+                currentVideoIndex++;
+                loadVideo(currentVideoIndex);
+            });
+            
+            // Manejar errores de carga de video
+            videoPlayer.addEventListener('error', (e) => {
+                console.log("Error al cargar el video:", e);
+                handleVideoError();
+            });
+            
+            // Cuando el video se está cargando
+            videoPlayer.addEventListener('loadstart', () => {
+                loader.classList.add('show');
+                videoPlaceholder.style.display = 'none';
+            });
+            
+            // Cuando el video tiene datos suficientes para reproducir
+            videoPlayer.addEventListener('canplay', () => {
+                loader.classList.remove('show');
+                videoPlaceholder.style.display = 'none';
+            });
+            
+            // Permitir que el usuario interactúe con la página para desbloquear audio
+            document.addEventListener('click', function initialClick() {
+                if (videoPlayer.muted) {
+                    videoPlayer.muted = false;
+                    isAudioEnabled = true;
+                    audioIcon.classList.remove('fa-volume-mute');
+                    audioIcon.classList.add('fa-volume-up');
+                    audioText.textContent = 'Silenciar';
+                    showAudioNotification('Audio activado');
+                }
+                document.removeEventListener('click', initialClick);
+            });
+        });
+        
+        // Permitir pantalla completa al hacer clic en el video
+        videoPlayer.addEventListener('click', function() {
+            if (!document.fullscreenElement) {
+                if (this.requestFullscreen) {
+                    this.requestFullscreen();
+                } else if (this.webkitRequestFullscreen) {
+                    this.webkitRequestFullscreen();
+                } else if (this.msRequestFullscreen) {
+                    this.msRequestFullscreen();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
